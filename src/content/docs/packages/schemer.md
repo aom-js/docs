@@ -202,12 +202,27 @@ export function PartialType<T>(classRef: Type<T>) {
 
 ```ts
 render(target: ClassType): ReturnType<typeof targetConstructorToSchema> {
-  return targetConstructorToSchema(target, {
-    classTransformerMetadataStorage: defaultMetadataStorage,
-    refPointerPrefix: this.refPointerPrefix,
-  });
+  return nullableToType(
+    targetConstructorToSchema(target, {
+      classTransformerMetadataStorage: defaultMetadataStorage,
+      refPointerPrefix: this.refPointerPrefix,
+    }),
+  );
 }
 ```
+
+`nullableToType` (`packages/schemer/src/defines/module.ts` (`nullableToType`)) переписывает слово `nullable: true`, которое фабрики кладут в `JSONSchema`, в запись JSON Schema 2020-12 — её ждёт OpenAPI 3.1 и новее. Слова `nullable` в отрисованной схеме нет:
+
+| Свойство с `nullable: true`      | В отрисованной схеме                                        |
+| -------------------------------- | ----------------------------------------------------------- |
+| простой тип (`String`, `Number`) | `type: ["string", "null"]`                                  |
+| `Enum`                           | `null` и в `type`, и в списке `enum`                        |
+| `Type` (ссылка на схему)         | `anyOf: [{ $ref }, { type: "null" }]`                       |
+| любое с `isArray`                | `type: ["array", "null"]` — пустым может быть сам массив    |
+| `Date`                           | к двум вариантам `oneOf` добавляется `{ type: "null" }`     |
+| `Any`                            | без изменений: схема без типа и так принимает `null`        |
+
+Сырые параметры (`schemaParams`) при этом не меняются — `nullable` в них читают mapped-types, `foldSchemas` и `@aom-js/codegen`. На проверку входящих данных перезапись не влияет: `null` пропускает `IsNullable`, а не отрисованная схема.
 
 В `required` попадают свойства без `IsOptional` и без `ValidateIf`: библиотека считает условную валидацию признаком необязательности. `IsNullable` навешивается всеми семью фабриками одинаково, поэтому асимметрии между `required` и `nullable` у отдельных фабрик нет.
 
