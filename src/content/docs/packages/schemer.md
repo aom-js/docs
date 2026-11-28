@@ -254,7 +254,7 @@ if (saved && saved.isComponentSchema) {
 
 ### `Schemer.validate`
 
-`validate` делает `plainToInstance(constructor, {...data}, {exposeDefaultValues: true, strategy: "exposeAll", exposeUnsetFields: false, enableCircularCheck: true})` и затем `validateSync(values, {whitelist: true})`, возвращая `{values, errors}`. `whitelist: true` удаляет из результата свойства, на которых нет ни одного валидатора, — так отсекаются лишние поля запроса. Единственный потребитель — `SafeData` в `@aom-js/api`, который на непустом `errors` бросает `WrongDataResponse` (`packages/api/src/decorators/safe-data.ts` (`SafeData`)).
+`validate` делает `plainToInstance(constructor, {...data}, {exposeDefaultValues: true, strategy: "exposeAll", exposeUnsetFields: false, enableCircularCheck: true})` и затем `validateSync(values, {whitelist: true, validationError: {target: false}})`, возвращая `{values, errors}`. `target: false` убирает из каждой ошибки копию проверяемого объекта: без него ответ `400` возвращал бы клиенту всё присланное, на каждом уровне вложенности; поле `value` остаётся. `whitelist: true` удаляет из результата свойства, на которых нет ни одного валидатора, — так отсекаются лишние поля запроса. Единственный потребитель — `SafeData` в `@aom-js/api`, который на непустом `errors` бросает `WrongDataResponse` (`packages/api/src/decorators/safe-data.ts` (`SafeData`)).
 
 ### Свёртка схем для кодогенерации (`foldSchemas`)
 

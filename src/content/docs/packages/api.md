@@ -67,7 +67,8 @@ sidebar:
 
 | Экспорт                                               | Сигнатура                                                                                                                                                      | Назначение                                                                                    |
 | ----------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
-| `ErrorMessage`                                        | `new ErrorMessage(message, status?, data?)`; `static status = 500`, `static description`; `toJSON(): {message,status,data}`; `static JSONSchema(description?)` | База ошибок-ответов                                                                           |
+| `ErrorMessage`                                        | `new ErrorMessage(message, status?, data?: ErrorIssue[])`; `static status = 500`, `static description`; `toJSON(): {message,status,data}`; `static JSONSchema(description?)` | База ошибок-ответов                                                                           |
+| `ErrorIssue`, `ErrorRef`                              | `ErrorIssue { property?, value?, constraints?, children?, message?, refs? }`; `ErrorRef { type, id }` — оба `@ComponentSchema`                                               | Замечание в `data` ошибки и ссылка на запись; приложение наследует `ErrorIssue` ради своих полей|
 | `ServerErrorResponse`                                 | `new (message, data?)`, `status = 500`                                                                                                                         | 500                                                                                           |
 | `NotFoundResponse`                                    | `status = 404`                                                                                                                                                 | 404                                                                                           |
 | `ConflictResponse`                                    | `status = 409`                                                                                                                                                 | 409                                                                                           |
@@ -139,7 +140,7 @@ sidebar:
 | `packages/api/src/controllers/id-value/{controller,schemas}.ts`                      | Типизированный ID-параметр и шаблоны регулярных выражений                                                                                                                                                                                                            | `IDController`, `IDValue`, `UUIDParam`, `UUIDSchema`                                                       |
 | `packages/api/src/controllers/logger/{logger,types}.ts`                              | Логирование запроса по событиям `finish`/`error`                                                                                                                                                                                                                     | `Logger`, `AomLoggerEngine` (тип не экспортируется наружу)                                                 |
 | `packages/api/src/controllers/events/{websockets,sse}.ts` | WebSocket-точки поверх `ws`: реестр соединений, рукопожатие, приём сообщений; SSE-ссылки: реестр потоков, кадр события, описание ответа. Реэкспортируется из `controllers/index.ts` (кроме экспорта по умолчанию `websockets.ts`) | `AomWebSockets`, `WebSocketsController`, `Ws`, `WebSocket`, `AomServerEvents`, `formatServerEvent` |
-| `packages/api/src/responses/{error-message,error-responses,data-responses,types}.ts` | Классы ответов и ошибок со `status`, `toJSON`, `JSONSchema`                                                                                                                                                                                                          | `ErrorMessage`, `*Response`, `CommonResponse`                                                              |
+| `packages/api/src/responses/{error-message,error-issue,error-responses,data-responses,types}.ts` | Классы ответов и ошибок со `status`, `toJSON`, `JSONSchema`                                                                                                                                                                                                          | `ErrorMessage`, `*Response`, `CommonResponse`                                                              |
 | `packages/api/src/decorators/{safe-data,is-nullable,query-boolean,transforms}.ts`    | Валидация через `Schemer` и обёртки class-validator/class-transformer                                                                                                                                                                                                | `SafeData`, `IsNullable`, `QueryBoolean`, `Transform*`                                                     |
 | `packages/api/src/functions/{json-schema,check-locales}.ts`                          | Класс → структуры OpenAPI; диагностика словарей                                                                                                                                                                                                                      | `plainJsonSchema`, `responseJsonSchema`, `checkLocales`                                                    |
 | `packages/api/src/schemas/json-schema.ts`                                            | Базовые классы со `static JSONSchema()`                                                                                                                                                                                                                              | `ResponseJSONSchema`, `PlainJSONSchema` и наследники                                                       |
@@ -476,6 +477,37 @@ const { accessTypes } = extraPoint;
 ### Ответы и ошибки
 
 `ErrorMessage extends Error` и одновременно `@ComponentSchema`: `status` берётся из аргумента или из `static status` конструктора, `toJSON()` отдаёт `{message, status, data}`, `static JSONSchema(description)` строит описание ответа через `responseJsonSchema(this, description, this.status)` (`responses/error-message.ts` (`ErrorMessage`)). Наследники добавляют только статусы и описания через промежуточный `ErrorWithStatusResponse` с сигнатурой `(message, data?)` (`responses/error-responses.ts` (`ErrorWithStatusResponse`)).
+
+**Данные ошибки — список замечаний.** `data` у `ErrorMessage` — массив `ErrorIssue` (`responses/error-issue.ts` (`ErrorIssue`)); в описании API это массив ссылок на схему `ErrorIssue`. Клиенту от ошибки нужно показать текст, отреагировать по статусу и поставить замечание рядом с полем или записью — третье и несёт `data`. Машинного кода ошибки нет: код сообщения уже лежит в `message`.
+
+| Поле `ErrorIssue` | Тип                      | Смысл                                                    |
+| ----------------- | ------------------------ | -------------------------------------------------------- |
+| `property`        | `string`                 | поле ввода, к которому относится замечание               |
+| `value`           | любое                    | значение, которое не подошло                             |
+| `constraints`     | `Record<string, string>` | нарушенные правила: имя правила → текст                  |
+| `children`        | `ErrorIssue[]`           | замечания к вложенным полям (схема ссылается на себя)    |
+| `message`         | `string`                 | текст замечания, когда правила нет                       |
+| `refs`            | `ErrorRef[]`             | записи, к которым относится замечание: `{ type, id }`, где `type` — имя схемы записи |
+
+Все поля необязательны. Первые четыре — форма `ValidationError` из class-validator без преобразования имён: `SafeData` при неверном вводе кладёт в `data` список ошибок проверки как есть (без `target`, см. `Schemer.validate`), а ошибки приложения приводятся к той же форме — `[{ property: "currencyId", value: id }]`, `[{ message, refs }]`. Клиент разбирает оба случая одним кодом.
+
+Особый факт приложение добавляет наследником замечания и объявляет ошибку с таким `data` на маршруте:
+
+```ts
+@ComponentSchema({ description: "Замечание: сколько мест освободить" })
+class ReleaseIssue extends ErrorIssue {
+  @PropertySchema.Number({ description: "Сколько мест освободить" })
+  release!: number;
+}
+
+@ComponentSchema({ description: "Нужно освободить места" })
+class ReleaseConflict extends ConflictResponse {
+  @PropertySchema.Type({ value: () => ReleaseIssue, isArray: true, description: "Замечания" })
+  declare data: ReleaseIssue[];
+}
+```
+
+Конструктор наследника по-прежнему принимает `ErrorIssue[]`: литерал с новым полем передаётся приведением (`[{ release: 2 } as ReleaseIssue]`) или через собственный конструктор. В `required` схемы наследника `data` не попадает: свойство, необязательное у предка, потомок обязательным сделать не может.
 
 | Класс                      | status | Описание (`static description`)                            |
 | -------------------------- | ------ | ---------------------------------------------------------- |
