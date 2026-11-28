@@ -99,7 +99,7 @@ describe("проверка входящих данных", () => {
       const country = await addRussia();
       const { status, json } = await send("PATCH", `/countries/${country.id}`, { name: null });
       expect(status).toBe(400);
-      expect(json).toMatchObject({ message: "REFERENCES:COUNTRY_REQUIRED_FIELDS", data: ["name"] });
+      expect(json).toMatchObject({ message: "REFERENCES:COUNTRY_REQUIRED_FIELDS", data: [{ property: "name" }] });
       expect(store.countries).toEqual([country]);
     });
 

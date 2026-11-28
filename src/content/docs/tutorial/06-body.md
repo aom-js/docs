@@ -186,7 +186,13 @@ export class Country {
   ) {
     // необязательное поле пропускает и null, а стирать обязательные поля правкой нельзя
     const erased = Object.keys(body).filter((key) => body[key as keyof typeof body] === null);
-    if (erased.length) throw new WrongDataResponse("REFERENCES:COUNTRY_REQUIRED_FIELDS", erased);
+    // данные ошибки — список замечаний: по одному на поле, которое нельзя стирать
+    if (erased.length) {
+      throw new WrongDataResponse(
+        "REFERENCES:COUNTRY_REQUIRED_FIELDS",
+        erased.map((property) => ({ property })),
+      );
+    }
     // в теле только присланные поля: остальные остаются как были
     return Object.assign(value, body);
   }
