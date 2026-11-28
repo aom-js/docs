@@ -162,7 +162,7 @@ sidebar:
 
 ### Сборка маршрутов (`Router.build`)
 
-`new Router(root, docs)` берёт мета-инстанс корневого класса, рекурсивно спускается по бриджам и в конце регистрирует каждый собранный маршрут в документе (`packages/router/src/classes/router.ts` (`Router`)). Приватный `build` на каждом уровне: копирует унаследованные курсоры, дописывает курсоры классовых `@Before`, **этим составом** уходит в бриджи, затем отдельно строит курсоры классовых `@After` и создаёт по маршруту на каждый эндпоинт и на каждый websocket.
+`new Router(root, docs)` берёт мета-инстанс корневого класса, рекурсивно спускается по бриджам и в конце регистрирует в документе каждый собранный маршрут и каждый сокет (`packages/router/src/classes/router.ts` (`Router`)). Приватный `build` на каждом уровне: копирует унаследованные курсоры, дописывает курсоры классовых `@Before`, **этим составом** уходит в бриджи, затем отдельно строит курсоры классовых `@After` и создаёт по маршруту на каждый эндпоинт и на каждый websocket.
 
 `packages/router/src/classes/router.ts` (`Router.build`)
 
@@ -193,7 +193,7 @@ sidebar:
   }
 ```
 
-Следствия: классовые `@Before` наследуются вниз по бриджам, классовые `@After` — нет; путь нормализуется через `resolve(join(prefix, endpoint.prefix))` (POSIX, `packages/router/src/common/route.ts` (`AomRoute`)); `sockets` в OpenAPI не регистрируются (`Router` (конструктор) перебирает только `routes`).
+Следствия: классовые `@Before` наследуются вниз по бриджам, классовые `@After` — нет; путь нормализуется через `resolve(join(prefix, endpoint.prefix))` (POSIX, `packages/router/src/common/route.ts` (`AomRoute`)); `sockets` регистрируются в документе тем же `registerPath`, но попадают не в `paths`, а в раздел-расширение `x-websockets` (см. §«Сборка OpenAPI (`OpenApi.registerPath`)»).
 
 Курсоры классового уровня **общие** для всех маршрутов контроллера и его бриджей, поэтому `AomRoute` создаёт для каждого маршрута собственные курсоры поверх общих, не трогая исходные (`packages/router/src/common/route.ts` (`AomRoute`), комментарий на месте): если мутировать общие (`endpoint`, `index`), `RouteRef` внутри такого курсора после сборки нескольких маршрутов указывал бы на последний собранный, а не на «свой». Курсор class-level middleware, попавший в `Router.build` без эндпоинта (например, через `@DelayRefStack(RouteRef(...))`), при попытке реализовать `RouteRef` в `realizeDelay` получает управляемую ошибку `ROUTE_REF_DELAY_ERROR` — см. §«Отложенные ссылки…».
 
@@ -543,6 +543,19 @@ export function plain(cursors: AomCursor[], into: AomCursor[] = []): AomCursor[]
 - **теги** (`OpenApi.registerPath`): правило переключается на любом курсоре с `@MergeNextTags`/`@IgnoreNextTags`/`@ReplaceNextTags`, со своим `@UseTag` или без, и действует на тег этого курсора и всех следующих; `REPLACE` (по умолчанию) заменяет последний тег, `MERGE` добавляет, `IGNORE` пропускает; имя тега — `$.title` класса-тега либо имя класса; итог — одна строка, склеенная `OpenApi.tagsSeparator` (`" > "`). Проба: `@UseTag` на middleware + `@UseTag` + `@MergeNextTags` на эндпоинте дают тег `"Раздел > TagB"`, без `@MergeNextTags` — `"TagB"`;
 - **параметры пути** (`OpenApi.registerPath`): ключ структуры `@PathParameters` — литеральный фрагмент пути, на `{name}` заменяется первое вхождение ключа, за которым не идёт буква, цифра или `_` (`OpenApi.replacePathKey`): ключ может стоять внутри сегмента (`id-:countryId(...)`), а `:id` не задевает `:id2`; параметр добавляется как `in: "path", required: true`;
 - **прочие параметры**, **ответы** (статус — ключ, поэтому последний курсор с тем же статусом заменяет ответ целиком; `isArray` оборачивает схему в `{type: "array", items}`; поток событий — ниже), **security**, **requestBody** (последний выигрывает; всё — там же, `OpenApi.registerPath`).
+
+**Сокеты — раздел `x-websockets`.** Точка `@WebSocketPoint` собирается в такую же операцию, что и маршрут (`operationId`, `summary`, теги, параметры, `security`, ответы шагов цепочки), но метода для сокета в OpenAPI нет, поэтому операция ложится в расширение документа: `x-websockets[путь]` (`OpenApi.registerPath`). Раздела нет, если у роутера нет сокетов. Кадры объявляются теми же декораторами, что и у маршрута: рукопожатие сокета — HTTP-запрос с ответом `101`, поэтому `@Responses({ status: 101, description, schema })` описывает кадры от сервера, а `@RequestBody({ schema })` — кадры от клиента. Текстовый сигнал — `contentType: "text/plain"` и `schema: { type: "string", enum: [...] }`; несколько видов кадров — `oneOf` в схеме. Словарь `events` — только для потока событий: его конверт несёт поля `id` и `retry`, которых у сокета нет.
+
+```ts
+@WebSocketPoint("/")
+@Responses({
+  status: 101,
+  description: "Сигнал: перечитать список",
+  contentType: "text/plain",
+  schema: { type: "string", enum: ["refresh"] },
+})
+static async Connect() {}
+```
 
 **Поток событий — опция `events`.** Ответ `@Responses` — один из двух видов (`packages/router/src/common/openapi.ts` (`OpenApiResponse`)): обычный `{ status, description, schema, isArray?, contentType? }` или поток Server-Sent Events `{ status, description, events, contentType? }`, где `events` — словарь «тип события → схема его значения» (класс `@ComponentSchema`, сырая схема, `ThisRef`/`RouteRef`); `schema` и `events` взаимоисключающие уже в типах. Событие в потоке — конверт `{ type, [type]: значение }` в `data` кадра, без строки `event:` ([`@aom-js/api`](api.md), «SSE-ссылки»). Поток пишется под `contentType` (по умолчанию `text/event-stream`) стандартным полем OpenAPI 3.2 `itemSchema` — схема одного события, один вариант, у которого `data` — JSON конверта, — и `schema` — всё содержимое как массив таких событий (по 3.2, раздел 4.14, `schema` потокового типа описывает содержимое целиком как массив элементов; инструменты без `itemSchema`, например Swagger UI 5.33, видят хотя бы его) (`packages/router/src/classes/openapi.ts` (`OpenApi.eventsItemSchema`)):
 

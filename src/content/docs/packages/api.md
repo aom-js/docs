@@ -395,7 +395,7 @@ const SafeOrigin = ThisRef((<T extends typeof BodyBuilderConstructor>({ schema }
 
 `Index` — эндпоинт `@Get()` и одновременно `@Nextpoint()`: берёт `self.routes`, на каждый маршрут создаёт экземпляр `this.RouteElement`, заполняет `method`, `path`, `operationId = route.endpoint.$.toString()`, отдаёт маркеры маршрута в `self.markersToRoute(...)` и складывает всё в `new this.RoutesStructure(ident)` (`root.ts` (`BaseRootController.Index`)). Базовая реализация `markersToRoute` бросает ошибку — наследник обязан её переопределить (`root.ts` (`BaseRootController.markersToRoute`)).
 
-`self.routes` — копия `router.routes`, которую хук `@OnInstance()` `InitRoutes` делает при создании инстанса (`root.ts` (`BaseRootController.InitRoutes`)). Инстанс живёт в состоянии одного запроса, поэтому копия у каждого запроса своя: шаг перед `Index` может её сузить — например, по правам вызывающего, — не трогая роутер, общий для всех запросов.
+`self.routes` — копия `router.routes` и `router.sockets`, которую хук `@OnInstance()` `InitRoutes` делает при создании инстанса (`root.ts` (`BaseRootController.InitRoutes`)). Инстанс живёт в состоянии одного запроса, поэтому копия у каждого запроса своя: шаг перед `Index` может её сузить — например, по правам вызывающего, — не трогая роутер, общий для всех запросов. Сокет в карте — такой же элемент, что и маршрут: путь, `operationId`, маркеры через `markersToRoute`; отличает его `method: "sockets"`. Права на сокет клиент проверяет так же, как на маршрут.
 
 `packages/api/src/controllers/root.ts` (`BaseRootController.Index`):
 
