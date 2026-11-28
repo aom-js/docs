@@ -38,7 +38,11 @@ describe("ответы и ошибки", () => {
   it("книга уже выдана — 409 с подробностями в data", async () => {
     const res = await post(`${api.url}/api/books/2/loan`);
     expect(res.status).toBe(409);
-    expect(await res.json()).toEqual({ message: messages.BOOK_ON_LOAN, status: 409, data: { id: 2 } });
+    expect(await res.json()).toEqual({
+      message: messages.BOOK_ON_LOAN,
+      status: 409,
+      data: [{ property: "id", value: 2 }],
+    });
   });
 
   it("своя ошибка-наследник отвечает своим статусом 410", async () => {

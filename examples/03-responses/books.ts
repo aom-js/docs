@@ -26,8 +26,8 @@ export class Book {
   )
   static async Loan(@This(BookValue) { value: book }: BookValue) {
     if (book.archived) throw new BookArchivedResponse(messages.BOOK_ARCHIVED);
-    // в `data` — подробности для клиента: какую книгу не удалось выдать
-    if (book.onLoan) throw new ConflictResponse(messages.BOOK_ON_LOAN, { id: book.id });
+    // в `data` — замечания для клиента: какую книгу не удалось выдать
+    if (book.onLoan) throw new ConflictResponse(messages.BOOK_ON_LOAN, [{ property: "id", value: book.id }]);
     book.onLoan = true;
     return new MessageResponse(messages.LOAN_CREATED);
   }

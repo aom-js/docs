@@ -158,8 +158,8 @@ export class Book {
   )
   static async Loan(@This(BookValue) { value: book }: BookValue) {
     if (book.archived) throw new BookArchivedResponse(messages.BOOK_ARCHIVED);
-    // в `data` — подробности для клиента: какую книгу не удалось выдать
-    if (book.onLoan) throw new ConflictResponse(messages.BOOK_ON_LOAN, { id: book.id });
+    // в `data` — замечания для клиента: какую книгу не удалось выдать
+    if (book.onLoan) throw new ConflictResponse(messages.BOOK_ON_LOAN, [{ property: "id", value: book.id }]);
     book.onLoan = true;
     return new MessageResponse(messages.LOAN_CREATED);
   }
@@ -173,10 +173,10 @@ export class Books {}
 Ошибку **бросают**, а не возвращают: `throw new NotFoundResponse(код)` прерывает запрос в любом месте, даже в шаге до обработчика. Сервер видит, что брошен `ErrorMessage`, и отвечает его статусом:
 
 ```json
-{ "message": "LIBRARY:BOOK_ON_LOAN", "status": 409, "data": { "id": 2 } }
+{ "message": "LIBRARY:BOOK_ON_LOAN", "status": 409, "data": [{ "property": "id", "value": 2 }] }
 ```
 
-Аргументы готовых ошибок — `(код, data?)`: `data` — подробности для клиента (какая запись мешает, какие поля не прошли проверку). У `ErrorMessage` и своих наследников без конструктора — `(код, статус?, data?)`.
+Аргументы готовых ошибок — `(код, data?)`: `data` — список замечаний для клиента: какое поле не прошло проверку (`property`, `value`), какая запись мешает (`refs`), свой текст (`message`). В той же форме сервер отдаёт ошибки проверки ввода. У `ErrorMessage` и своих наследников без конструктора — `(код, статус?, data?)`.
 
 `@Responses` перечисляет исходы, по одному на статус. Описание и статус — аргументы `JSONSchema`; без них берутся `static description` и `static status` класса, поэтому у `BookArchivedResponse.JSONSchema()` описание уже есть. Это касается и успешных ответов: свой наследник `MessageResponse` со `static status = 201` и своим описанием даёт их в `JSONSchema()` без аргументов («успешный ответ без аргументов JSONSchema берёт статус и описание своего класса»). В документе это выглядит так:
 
@@ -236,7 +236,7 @@ export default new Server({ url: API_HOST, port: +API_PORT, name: "LIBRARY" }, r
 curl http://localhost:3000/api/books/9                    # {"message":"Книга не найдена","status":404}
 curl http://localhost:3000/api/books/9?locale=en          # {"message":"Book not found","status":404}
 curl -X POST -H 'x-locale: en' http://localhost:3000/api/books/2/loan
-                                                          # {"message":"Book is already on loan","status":409,"data":{"id":2}}
+                                                          # {"message":"Book is already on loan","status":409,"data":[{"property":"id","value":2}]}
 ```
 
 Без локализатора сервер отвечает теми же кодами — клиент может переводить их сам.
