@@ -119,7 +119,7 @@ describe("SSE-ссылка", () => {
     expect(await bob.next()).toBe('data: {"type":"unread","unread":{"total":2}}');
   });
 
-  it("SSE-ссылка описана в OpenAPI как поток событий, WebSocket-точки там нет", () => {
+  it("SSE-ссылка описана в OpenAPI как поток событий, WebSocket-точки среди маршрутов нет", () => {
     const { paths } = docs.toJSON();
     expect(paths["/events"].get.responses["200"].content).toHaveProperty(["text/event-stream"]);
     expect(paths).not.toHaveProperty(["/chat"]);

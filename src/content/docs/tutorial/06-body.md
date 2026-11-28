@@ -250,7 +250,6 @@ export const router = new Router(Index, docs);
   "status": 400,
   "data": [
     {
-      "target": { "name": "Франция" },
       "property": "isoCode",
       "children": [],
       "constraints": {
