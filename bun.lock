@@ -5,10 +5,10 @@
     "": {
       "name": "@aom-js/docs",
       "dependencies": {
-        "@aom-js/api": "0.3.0",
-        "@aom-js/core": "0.3.0",
-        "@aom-js/router": "0.3.0",
-        "@aom-js/schemer": "0.3.0",
+        "@aom-js/api": "0.3.2",
+        "@aom-js/core": "0.3.2",
+        "@aom-js/router": "0.3.2",
+        "@aom-js/schemer": "0.3.2",
         "@astrojs/markdown-remark": "^7.3.4",
         "@astrojs/starlight": "^0.42.7",
         "astro": "^7.4.2",
@@ -27,15 +27,15 @@
     },
   },
   "packages": {
-    "@aom-js/api": ["@aom-js/api@0.3.0", "", { "dependencies": { "@aom-js/core": "0.3.0", "@aom-js/router": "0.3.0", "@aom-js/schemer": "0.3.0", "@aom-js/visualizer": "0.3.0", "dayjs": "^1.11.21", "es-toolkit": "^1.50.0", "rate-limiter-flexible": "^11.2.4", "reflect-metadata": "^0.2.2", "ws": "^8.21.2" } }, "sha512-PARF1MGxRKmq4gDRuWZTV49zF7k6CJ+gc47u6PZmkLexWegTILpmPEcsl7rqrTXIlZldBfMhZAgQeU4FTszh3Q=="],
+    "@aom-js/api": ["@aom-js/api@0.3.2", "", { "dependencies": { "@aom-js/core": "0.3.2", "@aom-js/router": "0.3.2", "@aom-js/schemer": "0.3.2", "@aom-js/visualizer": "0.3.2", "dayjs": "^1.11.21", "es-toolkit": "^1.50.0", "rate-limiter-flexible": "^11.2.4", "reflect-metadata": "^0.2.2", "ws": "^8.21.2" } }, "sha512-ErnsPxNi9ESSvx164v0UvPyt3ho5k/W7qrngkWvcq/xtleOgyHwoUVYUHyttFwut/gOfYjuqZK3Td8Ll1N4tHg=="],
 
-    "@aom-js/core": ["@aom-js/core@0.3.0", "", {}, "sha512-h6jeCCJwdKq/Hc8cpz7shcnEUI1JJ0FbubFX89Uiyide9RRKRC7lW9MYzevPr4XNDS/HsAn6CzKhRn3m6na6qQ=="],
+    "@aom-js/core": ["@aom-js/core@0.3.2", "", {}, "sha512-aPfEZw8Oi+70OtBzYH/kPDTAVhr1C4sG51lGaPB3dRyn+TNeC9qmF7mq+Ao0fkZWvBKpQTMEskHxPMhjuFBPyw=="],
 
-    "@aom-js/router": ["@aom-js/router@0.3.0", "", { "dependencies": { "@aom-js/core": "0.3.0", "@aom-js/schemer": "0.3.0", "openapi3-ts": "^4.6.1", "reflect-metadata": "^0.2.2", "rxjs": "^7.8.2" } }, "sha512-POmZzqBUsFei3mIZuhPe6o4hXi7KcMZ/+92Y0U4qIW29/XurYeg1idXcVgTzlmwXzmJOvLXzDPVpx9mjJixX9A=="],
+    "@aom-js/router": ["@aom-js/router@0.3.2", "", { "dependencies": { "@aom-js/core": "0.3.2", "@aom-js/schemer": "0.3.2", "openapi3-ts": "^4.6.1", "reflect-metadata": "^0.2.2", "rxjs": "^7.8.2" } }, "sha512-0DJZRbKlqX3/wVpM6n16jTrRNDoFHU4qbu4y6Zicz0Ac9Iw8sVK2Dn8rvbmGaV70ll5a/4hEobMs/SCm7/hchQ=="],
 
-    "@aom-js/schemer": ["@aom-js/schemer@0.3.0", "", { "dependencies": { "@aom-js/core": "0.3.0", "class-transformer": "^0.5.1", "class-validator": "^0.14.3", "class-validator-jsonschema": "^5.1.0", "reflect-metadata": "^0.2.2" } }, "sha512-4POhbGxRf4RIX+XQW11kkVD8qZVPrgXQ2RQclwIS5TV66nJ7tOL0QRVyadEy1q2ZOs1qNEfNK549Hnz1xolbew=="],
+    "@aom-js/schemer": ["@aom-js/schemer@0.3.2", "", { "dependencies": { "@aom-js/core": "0.3.2", "class-transformer": "^0.5.1", "class-validator": "^0.14.3", "class-validator-jsonschema": "^5.1.0", "reflect-metadata": "^0.2.2" } }, "sha512-ha4xcB3erz5w1tunjE7AtgztBeu8pqBFR3HbRL31fQDPpLaRyBnUqflTrIHKiz+n8DbYAOxq/xDS32b3Usq/wA=="],
 
-    "@aom-js/visualizer": ["@aom-js/visualizer@0.3.0", "", { "dependencies": { "@aom-js/core": "0.3.0", "@aom-js/router": "0.3.0", "@aom-js/schemer": "0.3.0", "reflect-metadata": "^0.2.2" } }, "sha512-GcIFxvuwuuFM7y41szuTodUjthtF0hwQcaWftDt14xfp7nBWXsruUzKzllpB8Q8/o5BvahiMNMgdLASbccL+sA=="],
+    "@aom-js/visualizer": ["@aom-js/visualizer@0.3.2", "", { "dependencies": { "@aom-js/core": "0.3.2", "@aom-js/router": "0.3.2", "@aom-js/schemer": "0.3.2", "reflect-metadata": "^0.2.2" } }, "sha512-vEMM4CO6ej56rWqkc4btIqsiBvRuhYUh17sQRvXgI5VeSisFYsMEYl8PH5AfbIeFYk6FXyab8lBI0fQ3vmi+4Q=="],
 
     "@astrojs/compiler-binding": ["@astrojs/compiler-binding@0.5.2", "", { "optionalDependencies": { "@astrojs/compiler-binding-android-arm64": "0.5.2", "@astrojs/compiler-binding-darwin-arm64": "0.5.2", "@astrojs/compiler-binding-darwin-x64": "0.5.2", "@astrojs/compiler-binding-linux-arm64-gnu": "0.5.2", "@astrojs/compiler-binding-linux-arm64-musl": "0.5.2", "@astrojs/compiler-binding-linux-x64-gnu": "0.5.2", "@astrojs/compiler-binding-linux-x64-musl": "0.5.2", "@astrojs/compiler-binding-wasm32-wasi": "0.5.2", "@astrojs/compiler-binding-win32-arm64-msvc": "0.5.2", "@astrojs/compiler-binding-win32-x64-msvc": "0.5.2" } }, "sha512-lEn76+0JcMQ5RDXU0wSMWJg2ZppiZvSULpghC29cfv4o9bhvWFDbQjsCtvjjXN9iVLFQ7fL3wTR2L2UU13mP8g=="],
 
