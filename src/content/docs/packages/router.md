@@ -542,7 +542,20 @@ export function plain(cursors: AomCursor[], into: AomCursor[] = []): AomCursor[]
 
 - **теги** (`OpenApi.registerPath`): правило переключается на любом курсоре с `@MergeNextTags`/`@IgnoreNextTags`/`@ReplaceNextTags`, со своим `@UseTag` или без, и действует на тег этого курсора и всех следующих; `REPLACE` (по умолчанию) заменяет последний тег, `MERGE` добавляет, `IGNORE` пропускает; имя тега — `$.title` класса-тега либо имя класса; итог — одна строка, склеенная `OpenApi.tagsSeparator` (`" > "`). Проба: `@UseTag` на middleware + `@UseTag` + `@MergeNextTags` на эндпоинте дают тег `"Раздел > TagB"`, без `@MergeNextTags` — `"TagB"`;
 - **параметры пути** (`OpenApi.registerPath`): ключ структуры `@PathParameters` — литеральный фрагмент пути, на `{name}` заменяется первое вхождение ключа, за которым не идёт буква, цифра или `_` (`OpenApi.replacePathKey`): ключ может стоять внутри сегмента (`id-:countryId(...)`), а `:id` не задевает `:id2`; параметр добавляется как `in: "path", required: true`;
-- **прочие параметры**, **ответы** (статус — ключ, поэтому последний курсор с тем же статусом заменяет ответ целиком; `isArray` оборачивает схему в `{type: "array", items}`; поток событий — ниже), **security**, **requestBody** (последний выигрывает; всё — там же, `OpenApi.registerPath`).
+- **прочие параметры**, **ответы** (ключ — пара «статус + `contentType`»: другой тип того же статуса добавляется в его `content` рядом с прежними, а описание статуса остаётся от первого объявления; тот же тип последний курсор заменяет вместе с описанием; `isArray` оборачивает в `{type: "array", items}` схему только своего типа; поток событий — ниже), **security**, **requestBody** (последний выигрывает; всё — там же, `OpenApi.registerPath`).
+
+**JSON или файл под одним статусом.** Адрес, который по параметру отвечает JSON или файлом, объявляет каждый тип своей записью с тем же статусом — в контракте это один ответ `200` с тремя типами в `content`:
+
+```ts
+const file = { type: "string", format: "binary" };
+@Responses(
+  { status: 200, description: "Сводка", schema: Table },  // application/json
+  { status: 200, description: "Сводка файлом", contentType: "text/csv", schema: file },
+  { status: 200, description: "Сводка файлом", contentType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", schema: file },
+)
+```
+
+Описание ответа `200` — «Сводка» (первое объявление статуса). «Первое» — в порядке применения: аргументы одного `@Responses` — слева направо, декораторы друг над другом — снизу вверх, шаги цепочки — по порядку; поэтому типы одного статуса надёжнее объявлять одним `@Responses`. Тип сравнивается строкой как есть: `application/json` и `application/json; charset=utf-8` — два разных типа.
 
 **Сокеты — раздел `x-websockets`.** Точка `@WebSocketPoint` собирается в такую же операцию, что и маршрут (`operationId`, `summary`, теги, параметры, `security`, ответы шагов цепочки), но метода для сокета в OpenAPI нет, поэтому операция ложится в расширение документа: `x-websockets[путь]` (`OpenApi.registerPath`). Раздела нет, если у роутера нет сокетов. Кадры объявляются теми же декораторами, что и у маршрута: рукопожатие сокета — HTTP-запрос с ответом `101`, поэтому `@Responses({ status: 101, description, schema })` описывает кадры от сервера, а `@RequestBody({ schema })` — кадры от клиента. Текстовый сигнал — `contentType: "text/plain"` и `schema: { type: "string", enum: [...] }`; несколько видов кадров — `oneOf` в схеме. Словарь `events` — только для потока событий: его конверт несёт поля `id` и `retry`, которых у сокета нет.
 
