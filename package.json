@@ -10,10 +10,10 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@aom-js/api": "0.3.3",
-    "@aom-js/core": "0.3.3",
-    "@aom-js/router": "0.3.3",
-    "@aom-js/schemer": "0.3.3",
+    "@aom-js/api": "0.3.4",
+    "@aom-js/core": "0.3.4",
+    "@aom-js/router": "0.3.4",
+    "@aom-js/schemer": "0.3.4",
     "@astrojs/markdown-remark": "^7.3.4",
     "@astrojs/starlight": "^0.42.7",
     "astro": "^7.4.2",
