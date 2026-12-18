@@ -104,7 +104,7 @@ sidebar:
 | `pathVariants`                                                                                                        | `'path' \| 'query' \| 'header' \| 'cookie'`                                                      | Тип места параметра                                                                                                                                 |
 | `BodyOptions`                                                                                                         | `BodyOptions(options: BodyParseOptions): MethodDecorator`                                        | Маркер-декоратор: перекрывает лимит тела для эндпоинта или для middleware маршрута; вешается на любой из них                                        |
 | `BODY_OPTIONS_MARKER`                                                                                                 | `"aom:bodyOptions"`                                                                              | Ключ, под которым `@BodyOptions` кладёт `BodyParseOptions` в `route.markers`                                                                        |
-| `MCPPoint`, `MCP_POINT_MARKER`, `McpPointOptions`, `McpMark`, `McpSettings` | `MCPPoint({ name?, …settings }?)`: MethodDecorator; `"aom:mcpPoint"` → `{ name?, settings }` в `route.markers` | Эндпоинт доступен как инструмент (§«Инструменты для языковых моделей (MCP)») |
+| `MCPPoint`, `MCP_POINT_MARKER`, `McpPointOptions`, `McpMark`, `McpSettings` | `MCPPoint({ toolName?, …settings }?)`: MethodDecorator; `"aom:mcpPoint"` → `{ name?, settings }` в `route.markers` | Эндпоинт доступен как инструмент (§«Инструменты для языковых моделей (MCP)») |
 | `McpTools` | `new McpTools(sources: McpSource[], own?: McpOwnTool[])`; `list`, `get(name)`, `call(name, args, caller): Promise<McpResult>` | Карта инструментов и вызов без сети |
 | `McpSource`, `McpTool`, `McpOwnTool`, `McpCaller`, `McpResult`, `McpSchema`; `MCP_VERSION`, `MCP_HANDSHAKE_VERSION` | типы; поддержанные редакции стандарта | Окружение `McpTools` и `BaseMcpController` |
 | `checkLocales`                                                                                                        | `checkLocales(hint, source, target): void`                                                       | Диагностический вывод разницы: значения `source` (коды), которых нет среди ключей `target` (словарь)                                                |
@@ -329,7 +329,7 @@ class Orders {
   @Title("Новый заказ")
   @Before(CurrentUser.Required, NewOrderBody.Body)
   @Responses({ status: 200, schema: OrderView, description: "Заказ" })
-  @MCPPoint({ name: "new_order", changes: true }) // своё имя и настройки приложения
+  @MCPPoint({ toolName: "new_order", changes: true }) // своё имя и настройки приложения
   static async Create(@This(NewOrderBody) { body }: NewOrderBody) {
     return createOrder(body);
   }
@@ -408,7 +408,7 @@ Mcp-Name: Orders_Info
 
 Инструмент в перечне один: `new_order` скрыт функцией `visible`. Если инструментов больше `pageSize`, в ответе есть `nextCursor`: его передают в `params.cursor` за следующей страницей.
 
-**Имя.** По умолчанию — имя операции (`Класс_Метод`) с приставкой модуля `McpSource.prefix`: у двух модулей могут быть классы с одним именем. Заданное вручную (`@MCPPoint({ name: "new_order" })`) идёт без приставки. Допустимы латиница, цифры, `_` и `-`, до 64 знаков. Остальные поля аргумента `@MCPPoint` — настройки приложения: ядро их не толкует и отдаёт в `tool.settings`.
+**Имя.** По умолчанию — имя операции (`Класс_Метод`) с приставкой модуля `McpSource.prefix`: у двух модулей могут быть классы с одним именем. Заданное вручную (`@MCPPoint({ toolName: "new_order" })`) идёт без приставки. Допустимы латиница, цифры, `_` и `-`, до 64 знаков. Остальные поля аргумента `@MCPPoint` — настройки приложения: ядро их не толкует и отдаёт в `tool.settings`.
 
 **Аргументы** — один плоский объект: параметры пути, строки запроса и поля тела. Вложенные компоненты схемы лежат в её `$defs`. Обязательное поле со значением по умолчанию можно не передавать: карта подставит это значение сама. Параметры из заголовков и cookie в схему не входят: их даёт `identify` (`headers`); заголовки самого запроса MCP маршруту не передаются. Значения пути и строки запроса переводятся в текст, как в адресе. Незнакомый аргумент, в том числе поле вложенного объекта (`lines.0.color`), объект вместо простого значения и пропущенный параметр пути — отказ `400` с перечнем в `data`, маршрут не запускается; всё остальное проверяет сам маршрут. Вложенный объект с перечисленными полями считается закрытым, даже если маршрут с голым `@Body()` принял бы в нём и другие; открывает его `additionalProperties: true`. Внутри схем с `additionalProperties`, `allOf`, `oneOf` и `anyOf` из нескольких вариантов лишние поля не ищутся. Если тело описывают несколько шагов маршрута, аргументами станут поля последнего описания, как и в документе OpenAPI.
 
