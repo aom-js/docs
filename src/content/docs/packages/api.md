@@ -10,7 +10,7 @@ sidebar:
 
 ## Назначение и место в стеке
 
-Роутер (`@aom-js/router`) умеет разложить дерево контроллеров в список маршрутов и исполнить маршрут над объектом значений запроса, но не знает ни про сокеты, ни про HTTP-статусы, ни про валидацию тела. `@aom-js/api` закрывает этот разрыв: `Server` (`packages/api/src/server/http.ts`) поднимает `node:http`, сопоставляет входящий путь с маршрутом, готовит значения (`body`/`query`/`params`/`cookies`/`headers`), вызывает `route.apply(...)` и превращает возвращённое значение в HTTP-ответ. Всё остальное в пакете — переиспользуемые контроллеры и схемы, которые кладутся в цепочки маршрутов приложения.
+Роутер (`@aom-js/router`) умеет разложить дерево контроллеров в список маршрутов и исполнить маршрут над объектом значений запроса, но не знает ни про сокеты, ни про HTTP-статусы, ни про валидацию тела. `@aom-js/api` закрывает этот разрыв: `Server` (`packages/api/src/server/http.ts`) поднимает `node:http`, сопоставляет входящий путь с маршрутом, готовит значения (`body`/`query`/`params`/`cookies`/`headers`), вызывает `route.apply(...)` и превращает возвращённое значение в HTTP-ответ. `invoke` делает то же без сети — внутри процесса. Всё остальное в пакете — переиспользуемые контроллеры и схемы, которые кладутся в цепочки маршрутов приложения.
 
 Зависимости: `@aom-js/core` (мета-классы для `AomAccessCore`), `@aom-js/schemer` (`@ComponentSchema`, `Schemer.validate`), `@aom-js/router` (декораторы, `Router`, `OpenApi`), плюс `ws`, `dayjs`, `es-toolkit`, `rate-limiter-flexible`, `reflect-metadata` (`packages/api/package.json` (`dependencies`)). Другие пакеты ядра от `api` не зависят. Полный граф пакетов и схема сборки монорепо — в [Архитектура ядра](../architecture.md) §«Состав…».
 
@@ -28,6 +28,9 @@ sidebar:
 | `AomServerSettings`                      | `{ port: number; url: string; name?: string; bodyLimit?: number; protocolHeaders?: string[]; exposeHeaders?: string[] }`                                                                                                                                                                                                                                                                       | Настройки сервера; `bodyLimit` — глобальный лимит JSON-тела в байтах, `0` — без ограничения, по умолчанию `DEFAULT_BODY_LIMIT`; `protocolHeaders` — какие заголовки WebSocket-клиент может передать подпротоколом (не задано — все, `[]` — никакие); `exposeHeaders` — заголовки ответа, видимые скрипту браузера с другого адреса (по умолчанию `["Retry-After"]`, свой список заменяет его, `[]` — заголовок не ставится)                                                                    |
 | `parseJsonBody`                          | `parseJsonBody(req: IncomingMessage, options?: BodyParseOptions): Promise<any>`                                                                                                                                                                                                                                                          | Разбор JSON-тела запроса с лимитом размера; вызывается `Server` лениво (см. §«Ленивое тело запроса и лимит размера»), но не зависит от него — готовый кирпич для адаптеров чужих HTTP-фреймворков |
 | `BodyParseOptions`                       | `{ limit?: number }`                                                                                                                                                                                                                                                                                                                     | Опции `parseJsonBody`; `limit: 0` — без ограничения                                                                                                                                               |
+| `invoke` | `invoke(route: AomRoute, call?: InvokeCall, i18nizer?: I18nizer): Promise<InvokeAnswer>` | Вызов маршрута внутри процесса, без сети: ответ тот же, что дал бы `Server` (§«Внутренний вызов маршрута (`invoke`)») |
+| `InvokeCall`, `InvokeAnswer` | `{ params?; query?; headers?; body?; raw?: Readable; preset?: RoutePreset }`; `{ status: number; headers: Record<string, string \| string[]>; body: string \| Readable }` | Вход и выход `invoke` |
+| `toErrorResponse` | `toErrorResponse(err: unknown): ErrorMessage` | Ответ на исключение маршрута: готовый `ErrorMessage` — как есть, чужая ошибка — кодом по её `status`, остальное — `SERVER_ERROR`. Им же пользуются `Server` и `invoke` |
 | `protocolHeaders`                        | `protocolHeaders(value, allowed?): Record<string, string>` | Развёртка `Sec-WebSocket-Protocol` в обычные заголовки (раздел «WebSocket-точки») |
 | `DEFAULT_BODY_LIMIT`                     | `1_048_576` (1 МиБ)                                                                                                                                                                                                                                                                                                                      | Лимит тела по умолчанию, если не заданы `@BodyOptions` и `AomServerSettings.bodyLimit`                                                                                                            |
 | `BODY_UNREAD`                            | `unique symbol`                                                                                                                                                                                                                                                                                                                          | Метка на ошибке `parseJsonBody`: поток начали читать и бросили на полпути — вызывающий код обязан закрыть соединение (`Connection: close`), а не переиспользовать его                             |
@@ -123,7 +126,9 @@ sidebar:
 | Файл                                                                                 | Ответственность                                                                                                                                                                                                                                                      | Ключевые символы                                                                                           |
 | ------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
 | `packages/api/src/index.ts`                                                          | `import "reflect-metadata"` и реэкспорт `server`/`builders`/`types`/`controllers`/`decorators`/`functions`/`responses`/`schemas`; `constants` не реэкспортируются                                                                                                    | —                                                                                                          |
-| `packages/api/src/server/http.ts`                                                    | HTTP-сервер и сопоставление путей; безопасный разбор URL; парсинг тела/cookies/query/заголовков; диспетчеризация результата (строка/поток/JSON/ошибка); единый `catch` с кодами по статусу; обработчик `upgrade`                                                     | `Server`, `RouteMatcher` (не экспортируется), `STATUS_ERROR_MESSAGES`                                      |
+| `packages/api/src/server/http.ts`                                                    | HTTP-сервер и сопоставление путей; безопасный разбор URL; парсинг query/заголовков; отправка ответа; обработчик `upgrade`                                                     | `Server`, `RouteMatcher` (не экспортируется) |
+| `packages/api/src/server/answer.ts` | Общее у `Server` и `invoke`: значения запроса для маршрута (ленивое тело, cookies), перевод, результат → ответ, ошибка → ответ с кодом по статусу. Из пакета виден только `toErrorResponse` | `requestValues`, `toAnswer`, `toErrorAnswer`, `toErrorResponse`, `STATUS_ERROR_MESSAGES`, `parseCookies` |
+| `packages/api/src/server/invoke.ts` | Вызов маршрута без сети | `invoke`, `InvokeCall`, `InvokeAnswer` |
 | `packages/api/src/server/i18nizer.ts`                                                | Словари локалей, выбор локали, regexp-подстановка текстов                                                                                                                                                                                                            | `I18nizer`                                                                                                 |
 | `packages/api/src/server/protocol-headers.ts`                                        | Развёртка подпротокола WebSocket в заголовки | `protocolHeaders` |
 | `packages/api/src/server/types.ts`                                                   | Настройки сервера, включая `bodyLimit`, `protocolHeaders` и `exposeHeaders`                                                                                                                                                                                                                               | `AomServerSettings`                                                                                        |
@@ -176,20 +181,16 @@ const parseRequestUrl = (rawUrl: string | undefined): URL => {
 
 На каждый запрос обработчик выставляет CORS-заголовки (`Access-Control-Allow-Origin: *`, `-Methods` фиксированным списком, `-Headers` — отражением `access-control-request-headers`, если браузер его прислал, иначе `Content-Type,Authorization`; `Access-Control-Expose-Headers` — списком из настройки `exposeHeaders`, по умолчанию `Retry-After`: это заголовки ответа, которые браузер разрешает читать скрипту с другого адреса) и только затем разбирает адрес и ищет маршрут. Ответ `204` на `OPTIONS` — это запасной preflight-дефолт: он отдаётся только тогда, когда для `OPTIONS` на этот путь нет собственного маршрута; если приложение объявило `@Options()`-эндпоинт, исполняется он (`server/http.ts` (`Server`)). Далее собираются `query` (повтор ключа → массив, `http.ts` (`Server.structurizeSearchParams`)) и `headers` (только определённые значения, `http.ts` (`Server.definedHeadersValues`)), определяется локаль (`http.ts` (`Server`)). Отсутствие совпадения — `404` c телом `NotFoundResponse(PATH_NOT_FOUND)`, переведённым локализатором, как и прочие ответы (`http.ts` (`Server`)). Иначе вызывается `route.apply` с полным набором значений, включая всегда пустые `session` и `files` (`http.ts` (`Server`)).
 
-`packages/api/src/server/http.ts` (`Server`):
+`packages/api/src/server/http.ts` (`Server`); ответ из результата собирает `toAnswer` (`server/answer.ts` (`toAnswer`)), общий с `invoke`:
 
 ```ts
-if (typeof result === "string") {
-  if (!res.getHeader("Content-Type")) {
-    res.setHeader("Content-Type", "text/plain; charset=utf-8");
-  }
-  res.writeHead(200);
-  res.end(localize(result));
-} else if (result instanceof Readable) {
-  if (!res.getHeader("Content-Type")) {
-    res.setHeader("Content-Type", "application/octet-stream");
-  }
-  Stream.pipeline(result, res, (streamErr) => {
+const { status, body } = toAnswer(await match.route.apply(values), res, localize);
+
+if (typeof body === "string") {
+  res.writeHead(status);
+  res.end(body);
+} else {
+  Stream.pipeline(body, res, (streamErr) => {
     if (!streamErr) return;
     if (streamErr.code === "ERR_STREAM_PREMATURE_CLOSE" && res.destroyed) return; // клиент ушёл сам
     console.error("Stream error:", streamErr);
@@ -198,28 +199,21 @@ if (typeof result === "string") {
       res.destroy();
     } else {
       res.writeHead(500, { "Content-Type": "application/json" });
-      res.end(JSON.stringify(new ServerErrorResponse(messages.SERVER_ERROR)));
+      res.end(localize(JSON.stringify(new ServerErrorResponse(messages.SERVER_ERROR))));
     }
   });
-} else {
-  let status = 200;
-  if (result instanceof ErrorMessage) {
-    status = result.status;
-  } else if (result instanceof Error) {
-    status = 500;
-  }
-  res.writeHead(status, { "Content-Type": "application/json" });
-  res.end(localize(JSON.stringify(result)));
 }
 ```
 
-**Строковый результат — `text/plain`, а не `text/html`.** Строка, возвращённая обработчиком, часто несёт значения из запроса или из хранилища; отдать её как `text/html` без экранирования значило бы дать браузеру исполнить эти данные как разметку — отражённый XSS. Поэтому по умолчанию тип — `text/plain; charset=utf-8`, и сервер сам его не эскейпит (эскейпить нечего — это не HTML). Если обработчику нужен настоящий HTML, он выставляет `Content-Type` сам через `res.setHeader(...)` до `return`: `res.writeHead(200)` ниже вызывается без объекта заголовков и уже выставленный `setHeader` не перетирает (перетёр бы только `writeHead` с тем же ключом в собственном объекте заголовков). Оба готовых примера приёма — в этом же пакете: `BaseRootController.Swagger` (`controllers/root.ts` (`BaseRootController.Swagger`)) и `BaseVisualizerController.Page` (`controllers/visualizer.ts` (`BaseVisualizerController.Page`)) выставляют `Content-Type: text/html; charset=utf-8` вручную перед `return this.html`/`return swagger.toString()`.
+`toAnswer` сериализует результат до отправки заголовков: результат, который не удалось превратить в JSON (`BigInt`, цикл, исключение в `toJSON`), — это ответ с кодом ошибки, обычно `500` `SERVER_ERROR`, а не оборванное соединение.
+
+**Строковый результат — `text/plain`, а не `text/html`.** Строка, возвращённая обработчиком, часто несёт значения из запроса или из хранилища; отдать её как `text/html` без экранирования значило бы дать браузеру исполнить эти данные как разметку — отражённый XSS. Поэтому по умолчанию тип — `text/plain; charset=utf-8`, и сервер сам его не эскейпит (эскейпить нечего — это не HTML). Если обработчику нужен настоящий HTML, он выставляет `Content-Type` сам через `res.setHeader(...)` до `return`: свой тип `toAnswer` ставит, только если `Content-Type` ещё не задан. Оба готовых примера приёма — в этом же пакете: `BaseRootController.Swagger` (`controllers/root.ts` (`BaseRootController.Swagger`)) и `BaseVisualizerController.Page` (`controllers/visualizer.ts` (`BaseVisualizerController.Page`)) выставляют `Content-Type: text/html; charset=utf-8` вручную перед `return this.html`/`return swagger.toString()`.
 
 Потоковый результат распознаётся именно как `Readable` (а не любой `Stream`) и пайпится через `Stream.pipeline`, а не `pipe`: `pipeline` сам разрушает источник при ошибке или при обрыве соединения клиентом, иначе оборванное скачивание оставляет источник (файл, сокет) висеть открытым; `Content-Type: application/octet-stream` подставляется только тогда, когда обработчик сам не выставил свой через `setHeader` (`setHeader`, в отличие от `writeHead`, не отправляет заголовки сразу). Уход клиента — `ERR_STREAM_PREMATURE_CLOSE` при уже разрушенном ответе (оборванное скачивание, закрытая SSE-ссылка) — не ошибка сервера и в `console.error` не пишется; прочие ошибки потока логируются как `Stream error:`.
 
-**Единый `catch` с кодом ошибки по статусу.** Клиенту никогда не уходит текст или стек стороннего исключения — только готовый `ErrorMessage`, код из `STATUS_ERROR_MESSAGES` по числовому `status` исключения (400-599), либо общий `SERVER_ERROR`. Отдельно нормализуется финальный статус: `1xx` (промежуточный, не окончательный ответ — иначе клиент завис бы до таймаута) и всё вне диапазона `200..999` (`writeHead` с таким значением уронил бы процесс) заменяются на `ServerErrorResponse`. Если обработчик уже сам начал отвечать (`headersSent`) до броска — повторный `writeHead` невозможен (`ERR_HTTP_HEADERS_SENT`), поэтому соединение просто обрывается (`res.destroy()`). Ожидаемый ответ ниже 500 (`NotFoundResponse`, ошибка проверки и т. п.) сервер не пишет: его записывает `Logger` вместе с запросом. 5xx и неожиданное исключение уходят в `console.error` вместе с самим исключением, а не в `Logger.ENGINE` — движок журнала получает записи `Logger` (`http.ts` (`logFailure`)). Логирование само обёрнуто в `try/catch`: если у брошенного объекта ломающийся `util.inspect.custom` (значит, само `console.error` бросает), сервер тоже не падает, а обрывает соединение.
+**Единый `catch` с кодом ошибки по статусу.** Клиенту никогда не уходит текст или стек стороннего исключения — только готовый `ErrorMessage`, код из `STATUS_ERROR_MESSAGES` по числовому `status` исключения (400-599), либо общий `SERVER_ERROR`. Отдельно нормализуется финальный статус: `1xx` (промежуточный, не окончательный ответ — иначе клиент завис бы до таймаута) и всё вне диапазона `200..999` (`writeHead` с таким значением уронил бы процесс) заменяются на `ServerErrorResponse`. Если обработчик уже сам начал отвечать (`headersSent`) до броска — повторный `writeHead` невозможен (`ERR_HTTP_HEADERS_SENT`), поэтому соединение просто обрывается (`res.destroy()`). Ожидаемый ответ ниже 500 (`NotFoundResponse`, ошибка проверки и т. п.) сервер не пишет: его записывает `Logger` вместе с запросом. 5xx и неожиданное исключение уходят в `console.error` вместе с самим исключением, а не в `Logger.ENGINE` — движок журнала получает записи `Logger` (`answer.ts` (`logFailure`)). Логирование само обёрнуто в `try/catch`: если у брошенного объекта ломающийся `util.inspect.custom` (значит, само `console.error` бросает), сервер тоже не падает, а обрывает соединение.
 
-`packages/api/src/server/http.ts` (`STATUS_ERROR_MESSAGES`, `Server`):
+`packages/api/src/server/answer.ts` (`STATUS_ERROR_MESSAGES`, `toErrorResponse`):
 
 ```ts
 const STATUS_ERROR_MESSAGES: Record<number, string> = {
@@ -256,7 +250,44 @@ if (
 }
 ```
 
-Сериализация и локализация ошибки выполняются до `writeHead`: если `data` не сериализуется (`BigInt`, циклы), заголовки ещё не отправлены и можно откатиться на безопасный `500` во внешнем `try/catch` (`http.ts` (`Server`)). Снаружи всей логики запроса есть ещё одна защитная сетка (`http.ts` (`Server`)): она ловит исключения из самого разбора адреса или другой подготовки до основного `try` — без нее асинхронный бросок здесь стал бы необработанным отклонением промиса и уронил бы процесс.
+Сериализация и локализация ошибки выполняются до `writeHead`: если `data` не сериализуется (`BigInt`, циклы), заголовки ещё не отправлены и ответом становится безопасный `500` (`answer.ts` (`toErrorAnswer`)). Снаружи всей логики запроса есть ещё одна защитная сетка (`http.ts` (`Server`)): она ловит исключения из самого разбора адреса или другой подготовки до основного `try` — без нее асинхронный бросок здесь стал бы необработанным отклонением промиса и уронил бы процесс.
+
+### Внутренний вызов маршрута (`invoke`)
+
+`invoke(route, call?, i18nizer?)` исполняет маршрут внутри процесса, без сокета, и возвращает ответ, который отправил бы `Server`: та же цепочка шагов, тот же статус, заголовки шагов, сериализация, перевод и коды ошибок. Общая часть у них одна — `packages/api/src/server/answer.ts`. Нужен, когда обычный метод API вызывает сам сервер: повтор отложенной команды, вызов от имени известного участника.
+
+```ts
+import { invoke } from "@aom-js/api";
+
+const answer = await invoke(
+  router.routeOf(Order.Info), // маршрут — ссылкой на метод
+  {
+    params: { orderId: "7" },
+    query: { locale: "ru" },
+    headers: { "x-org": "1" }, // регистр имён любой
+    preset: [[CurrentUser, user]], // «кто действует»: токен не разбирается
+  },
+  i18nizer,
+);
+if (answer.status === 200) JSON.parse(answer.body as string);
+```
+
+**Вход** (`InvokeCall`), всё необязательно:
+
+- `params`, `query`, `headers` — значения запроса. `params` проходят тот же путь, что адрес запроса (`matchParams` из `@aom-js/router`): нет параметра, он не проходит свой валидатор или меняет сам путь (`.`, `..`) — `404` с кодом `PATH_NOT_FOUND`, до первого шага; имён не из пути шаги не видят. Значения передают обычным текстом, а шаг получает их, как из сети: пробел, кириллица, `%` и `/` — в процентной записи (`decodeURIComponent` возвращает исходный текст; `/` остаётся как есть, если его допускает валидатор параметра и в значении нет `.` и `..` между `/`). Поэтому значения, сохранённые из `@Params`, перед вызовом раскодируют. `cookies` берутся из заголовка `cookie`;
+- `body` — готовое тело, каким оно было бы после `JSON.parse`: `@Body` получает его без копии и без лимита размера;
+- `raw` — тело потоком, для шагов, которые читают `ctx.req` сами (загрузка файла). Поток становится `ctx.req`: на него ставятся `headers`, `method` и `socket`, поэтому чужой `req` сюда не передают. Закрывает поток и ловит его ошибки вызывающий, в том числе когда маршрут отказал, не прочитав его; уже прочитанный или закрытый поток — исключение `invoke`. Без `body` поток с `content-type: application/json` разбирается для `@Body` обычным путём, с лимитом `@BodyOptions` или `DEFAULT_BODY_LIMIT`;
+- `preset` — объекты, положенные в запрос заранее ([`@aom-js/router`](router.md#заранее-положенные-объекты-preset)).
+
+**Выход** (`InvokeAnswer`): `status`; `headers` — заголовки, выставленные шагами (кроме `Connection`: соединения нет), и `content-type`, имена в нижнем регистре; `body` — строка (JSON или текст) либо поток, если поток вернул обработчик. Поток отдаётся как есть: читает и закрывает его вызывающий; сбой потока, как у сервера, уходит в `console.error` (`Stream error:`). Отличие от сервера: поток, упавший до первого байта, сервер ещё заменяет ответом `500`, а `invoke` к этому времени уже вернул `200`, и сбой виден только при чтении. Поток, закрытый раньше конца без ошибки, `invoke` в журнал не пишет: так же выглядит вызывающий, который бросил чтение.
+
+**Ошибки.** Отказ маршрута — это ответ, а не исключение `invoke`. 4xx — код в теле; 5xx — исключение уходит в `console.error` (`Invoke error:`), наружу — только код.
+
+**Перевод.** Без `i18nizer` коды остаются кодами. Локаль выбирается по `query` и `headers`, как у сервера. Передают тот же `I18nizer`, что и в `Server`: словари самого пакета добавляет в него конструктор `Server`, `invoke` их не добавляет.
+
+**Что видят шаги.** `ctx.res` — настоящий `http.ServerResponse` без сокета: шаги ставят заголовки и подписываются на события; `finish` и `close` приходят, когда ответ готов, а для потока — когда он дочитан (сбой или брошенное чтение — только `close`), поэтому `Logger` пишет итог и такого вызова. Исключение слушателя уходит в `console.error` и ответа не меняет. `res.writableFinished` остаётся `false`: об успехе судят по событию `finish`. `ctx.req` несёт только `headers`, `method` и `socket.remoteAddress === "internal"`; `url` нет.
+
+**Чего нет.** Шаг, который сам пишет ответ в `ctx.res` (`writeHead`, `flushHeaders`, `write`, `end`), не поддержан, даже если потом он возвращает поток: `invoke` сразу отвечает `500`, записанное шагом пропадает, а сам шаг может ещё выполняться. CORS-заголовки принадлежат серверу и не добавляются. Лимит частоты запросов считает внутренний вызов как обычный — освободить его может класс-метка в `preset`, которую шаг лимита спрашивает через `@State`.
 
 ### Остановка: `stop()` и `Server.stopAll()`
 
@@ -281,33 +312,23 @@ process.once("SIGTERM", async () => {
 
 Сервер не читает тело до запуска маршрута: в контекст маршрута кладётся не готовое тело, а обёртка `lazy(...)` из `@aom-js/router`: разбор запускается не раньше первого обращения через `@Body` в цепочке маршрута, выполняется максимум один раз за запрос, а отказ (400 на битом JSON, 413 на превышении лимита) запоминается и переигрывается при повторном обращении к тому же `lazy`. Маршрут, которому тело не нужно, не читает поток вообще — например, отказ в доступе выше по цепочке курсоров отвечает сразу, не дожидаясь тела, которое клиент мог заявить в `Content-Length`, но не прислать.
 
-`packages/api/src/server/http.ts` (`Server`):
+`packages/api/src/server/answer.ts` (`requestValues`):
 
 ```ts
-const result = await match.route.apply({
-  req,
-  res,
-  ctx: { req, res },
-  body: lazy(async () => {
-    const markerOptions: BodyParseOptions | undefined = match.route.markers[BODY_OPTIONS_MARKER];
-    const limit = markerOptions?.limit ?? settings.bodyLimit ?? DEFAULT_BODY_LIMIT;
-    try {
-      return await parseJsonBody(req, { limit });
-    } catch (err: any) {
-      if (err?.[BODY_UNREAD] && !res.headersSent) {
-        res.setHeader("Connection", "close");
-      }
-      throw err;
+const body = lazy(async () => {
+  const markerOptions: BodyParseOptions | undefined = route.markers[BODY_OPTIONS_MARKER];
+  try {
+    return await parseJsonBody(req, { limit: markerOptions?.limit ?? bodyLimit });
+  } catch (err) {
+    if (err?.[BODY_UNREAD] && !res.headersSent) {
+      res.setHeader("Connection", "close");
     }
-  }),
-  headers,
-  query,
-  params: match.params,
-  cookies: this.parseCookies(req),
-  session: {},
-  files: {},
+    throw err;
+  }
 });
 ```
+
+`bodyLimit` — настройка сервера, без неё — `DEFAULT_BODY_LIMIT`.
 
 Сам разбор вынесен в `packages/api/src/server/body.ts` и от `Server` не зависит: `parseJsonBody(req, { limit })` — самостоятельная функция, экспортированная из пакета как готовый кирпич для адаптеров чужих HTTP-фреймворков. Лимит вычисляется не при старте сервера, а в момент обращения к телу, когда маршрут уже известен и его маркеры собраны: маркер маршрута `@BodyOptions({ limit })` → `AomServerSettings.bodyLimit` → дефолт пакета `DEFAULT_BODY_LIMIT = 1_048_576` (1 МиБ, `body.ts` (`DEFAULT_BODY_LIMIT`)); `limit: 0` на любом из трёх уровней означает «без ограничения» (`body.ts` (`parseJsonBody`)).
 
@@ -325,11 +346,13 @@ static async endpoint() {}
 // route.markers[BODY_OPTIONS_MARKER] === { limit: 1024 } — эндпоинт победил
 ```
 
-**Отказ по размеру — `413 PayloadTooLargeResponse`, код `ERROR_PAYLOAD_TOO_LARGE`.** Если заявленный `Content-Length` уже больше лимита, `parseJsonBody` отклоняет запрос до первого чтения потока (`body.ts` (`parseJsonBody`)): рантайм сам сольёт недочитанное тело, соединение остаётся рабочим, `Connection: close` не нужен. Если длина заранее не заявлена (`Transfer-Encoding: chunked`) и превышение обнаруживается уже по ходу чтения, ответ несёт `Connection: close` (`body.ts` (`parseJsonBody`, `BODY_UNREAD`), `http.ts` (`Server`)): часть тела к этому моменту уже вычитана из TCP-потока, и её недочитанный остаток на живом keep-alive соединении был бы разобран как начало следующего запроса. Практическая оговорка: этот путь достижим только там, где длина заранее неизвестна — при заявленном `Content-Length` меньше лимита node сам обрежет тело до лимита раньше, чем сработает счётчик в `onData`. `413` есть в общей карте `STATUS_ERROR_MESSAGES`, по которой единый `catch` определяет код ответа и для стороннего исключения с числовым `status` (`http.ts` (`STATUS_ERROR_MESSAGES`)).
+**Отказ по размеру — `413 PayloadTooLargeResponse`, код `ERROR_PAYLOAD_TOO_LARGE`.** Если заявленный `Content-Length` уже больше лимита, `parseJsonBody` отклоняет запрос до первого чтения потока (`body.ts` (`parseJsonBody`)): рантайм сам сольёт недочитанное тело, соединение остаётся рабочим, `Connection: close` не нужен. Если длина заранее не заявлена (`Transfer-Encoding: chunked`) и превышение обнаруживается уже по ходу чтения, ответ несёт `Connection: close` (`body.ts` (`parseJsonBody`, `BODY_UNREAD`), `answer.ts` (`requestValues`)): часть тела к этому моменту уже вычитана из TCP-потока, и её недочитанный остаток на живом keep-alive соединении был бы разобран как начало следующего запроса. Практическая оговорка: этот путь достижим только там, где длина заранее неизвестна — при заявленном `Content-Length` меньше лимита node сам обрежет тело до лимита раньше, чем сработает счётчик в `onData`. `413` есть в общей карте `STATUS_ERROR_MESSAGES`, по которой единый `catch` определяет код ответа и для стороннего исключения с числовым `status` (`answer.ts` (`STATUS_ERROR_MESSAGES`)).
 
 Ошибки разбора тела (`400 WrongDataResponse` на битом JSON и `413 PayloadTooLargeResponse` на превышении лимита) возникают внутри цепочки маршрута, а не до неё — их видят `@Run`-перехватчики и middleware приложения и могут подменить или залогировать.
 
 `content-type`, отличный от `application/json`, даёт `{}`, и поток при этом не трогается вовсе (`body.ts` (`parseJsonBody`)) — на этом держится загрузка файлов через formidable в приложениях.
+
+Поток, закрытый раньше своего конца (клиент ушёл, вызывающий закрыл `raw`), — ошибка чтения тела, а не вечное ожидание.
 
 Оговорка про порядок: выигрыш «неавторизованный не заставляет читать тело» держится, только пока проверки доступа идут раньше по списку курсоров и сами не обращаются к `@Body`. Если повесить билдер тела (`@Before` с параметром `@Body`) раньше авторизации, тело снова читается первым.
 
@@ -624,7 +647,7 @@ class Events {
 - Валидация всегда проходит через `Schemer.validate`; class-validator-декораторы задаются в компонент-схеме опцией `decorators` — см. [`@aom-js/schemer`](schemer.md).
 - Коды сообщений пакета имеют вид `AOM_API:<NAME>` (`constants/messages/prefix.ts` (`PREFIX`, `PREFIX_VALUE`)); клиенту уходит код, текст подставляет локализатор. У всех кодов `messages/errors.ts` есть перевод на `ru` и `en` — `checkLocales` сравнивает _значения_ модуля кодов (сами коды `AOM_API:...`) с _ключами_ словаря (которые и есть эти коды).
 - Тело запроса разбирается лениво (см. §«Ленивое тело запроса и лимит размера») и только при заголовке `content-type`, где часть до первого `;` (без учёта регистра) равна `application/json` — `application/json; charset=utf-8` и `Application/JSON` распознаются, битый JSON даёт `400 ERROR_WRONG_DATA` (`server/body.ts` (`parseJsonBody`), `server/http.ts` (`Server`)). Тело копится в `Buffer`-чанках и склеивается один раз через `Buffer.concat`, а не конкатенацией decode-нутых строк по кускам — иначе многобайтовый UTF-8 символ, разрезанный ровно на границе TCP-чанков, портился бы (`server/body.ts` (`parseJsonBody`)). Лимит размера — `@BodyOptions` маршрута → `AomServerSettings.bodyLimit` → `DEFAULT_BODY_LIMIT` (1 МиБ); `0` на любом из трёх уровней снимает ограничение.
-- `cookies` парсятся через `split(";")` и `split("=")` — значение, содержащее `=`, обрезается по первому вхождению (`http.ts` (`Server.parseCookies`)).
+- `cookies` парсятся через `split(";")` и `split("=")` — значение, содержащее `=`, делится по первому вхождению (`answer.ts` (`parseCookies`)).
 - `Server.routesAmount` — статический счётчик, общий для всех экземпляров `Server` в процессе (`http.ts` (`Server.routesAmount`)).
 - Подстановка локализованных текстов идёт по сериализованной строке ответа целиком, поэтому код словаря, попавший в пользовательские данные **целым словом**, тоже будет заменён; код как часть более длинного слова из латиницы, цифр и `_` (`MY_CODE_FLAG`) остаётся как есть (`i18nizer.ts` (`I18nizer.localize`)). Машинное значение, которое клиент сравнивает, не берут из ключей словаря.
 - Разбор адреса запроса фиксирует хост константой и не даёт `//`, `\` или абсолютной форме подменить маршрут; префикс из `settings.url` приклеивается, а фрагмент после `#` отбрасывается до разбора пути/query (§«Конвейер HTTP-запроса (Server)»).
