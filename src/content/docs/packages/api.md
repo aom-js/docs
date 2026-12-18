@@ -65,6 +65,7 @@ sidebar:
 | `Logger`                                                                                                    | `static ENGINE: AomLoggerEngine = console`; `static Init`, `Attach`, `Watch`                                                                                                                                                                                                         | Логирование запросов                                             |
 | `AomWebSockets`, `WebSocketsController`, `Ws`, `WebSocket` | `new AomWebSockets(onMessage?)`; `connections: Map<string, WebSocket[]>`; `send(id, data)`, `broadcast(data)`, `connect(id, socket)`, `disconnect(id, socket)`; `WebSocketsController`: поле `id`, `static Define`, `static Connect`, `static WssMap`; `Ws()` — параметр-декоратор сокета из контекста; `WebSocket` — реэкспорт из `ws` | WebSocket-точки (§«WebSocket-точки») |
 | `AomServerEvents`, `formatServerEvent`, `AomServerEventsOptions`, `EventEnvelope` | `new AomServerEvents(schemas, { heartbeat?, retry?, validate? })`; `connections: Map<string, PassThrough[]>` (только чтение); `connect(ids, res)` → `PassThrough` (`ids` — ключ или массив ключей), `disconnect(id, stream)`, `attach(byKey, key)`, `detach(byKey, key)`, `drop(key)`, `close(key)`, `send(ids, type, value, eventId?)`, `broadcast(type, value, eventId?)`, `sendEnvelope(ids, envelope, eventId?)`, `broadcastEnvelope(envelope, eventId?)`, `JSONSchema(description, status = 200)`; `formatServerEvent(data, eventId?)` — текст кадра; `EventEnvelope<E>` — конверт `{ type, [type]: значение }` словаря | SSE-ссылки (§«SSE-ссылки») |
+| `BaseMcpController`, `McpServerInfo` | `static tools: McpTools`, `static info: McpServerInfo`, `static instructions?`, `static allowedOrigins = []`, `static pageSize = 50`; `static identify(req): Promise<McpCaller>`, `static visible(tool, caller)`; `static CheckOrigin`, `Enter`, `Handle`, `PostOnly` | Вход MCP для программ с языковой моделью (§«Инструменты для языковых моделей (MCP)») |
 
 ### Ответы
 
@@ -103,6 +104,9 @@ sidebar:
 | `pathVariants`                                                                                                        | `'path' \| 'query' \| 'header' \| 'cookie'`                                                      | Тип места параметра                                                                                                                                 |
 | `BodyOptions`                                                                                                         | `BodyOptions(options: BodyParseOptions): MethodDecorator`                                        | Маркер-декоратор: перекрывает лимит тела для эндпоинта или для middleware маршрута; вешается на любой из них                                        |
 | `BODY_OPTIONS_MARKER`                                                                                                 | `"aom:bodyOptions"`                                                                              | Ключ, под которым `@BodyOptions` кладёт `BodyParseOptions` в `route.markers`                                                                        |
+| `MCPPoint`, `MCP_POINT_MARKER`, `McpMark`, `McpSettings` | `MCPPoint(settings?)`, `MCPPoint(name, settings?)`: MethodDecorator; `"aom:mcpPoint"` → `{ name?, settings }` в `route.markers` | Эндпоинт доступен как инструмент (§«Инструменты для языковых моделей (MCP)») |
+| `McpTools` | `new McpTools(sources: McpSource[], own?: McpOwnTool[])`; `list`, `get(name)`, `call(name, args, caller): Promise<McpResult>` | Карта инструментов и вызов без сети |
+| `McpSource`, `McpTool`, `McpOwnTool`, `McpCaller`, `McpResult`, `McpSchema`; `MCP_VERSION`, `MCP_HANDSHAKE_VERSION` | типы; поддержанные редакции стандарта | Окружение `McpTools` и `BaseMcpController` |
 | `checkLocales`                                                                                                        | `checkLocales(hint, source, target): void`                                                       | Диагностический вывод разницы: значения `source` (коды), которых нет среди ключей `target` (словарь)                                                |
 | `ResponseJSONSchema`, `PlainJSONSchema`, `QueryJSONSchema`, `HeaderJSONSchema`, `ParamJSONSchema`, `CookieJSONSchema` | `static JSONSchema(...)`                                                                         | Базовые классы схем с готовым `JSONSchema`                                                                                                          |
 | `HttpRequest`, `HttpResponse`, `HttpSocket`, `HttpCtx`, `SocketCtx`                                                   | `HttpCtx = {req: IncomingMessage; res: ServerResponse}`; `SocketCtx = {req; res: Stream.Duplex}` | Типы контекста                                                                                                                                      |
@@ -142,6 +146,9 @@ sidebar:
 | `packages/api/src/controllers/access/{types,schemas,init}.ts`                        | Мета-класс `AomAccessCore`, компонент-схемы маркера и ролей, пустой `enum AccessTypes`                                                                                                                                                                               | `AomAccessCore`, `AomAccessMarkerElement`, `AomAccessToModulesStructure`, `AccessTypes`                    |
 | `packages/api/src/controllers/auth/{basic,headerToken,cookieToken}.ts`               | Извлечение учётных данных и security-схемы OpenAPI                                                                                                                                                                                                                   | `AuthBasic`, `AuthHeaderToken`, `AuthCookieToken`                                                          |
 | `packages/api/src/controllers/rate-limit.ts` | Базовый контроллер лимита частоты запросов `RateLimit`; библиотека `rate-limiter-flexible` отдаётся из пакета целиком | `RateLimit` |
+| `packages/api/src/mcp/tools.ts` | Пометки → инструменты: схемы из операции OpenAPI, раскладка аргументов, вызов через `invoke`, результат | `McpTools` |
+| `packages/api/src/mcp/protocol.ts` | Разбор одного сообщения MCP: редакция, сверка заголовков с телом, ошибки JSON-RPC. Из пакета видны только номера редакций | `readMessage`, `RpcError` |
+| `packages/api/src/controllers/mcp.ts` | Вход MCP: `Origin`, кто вызывает, методы протокола, страницы перечня | `BaseMcpController` |
 | `packages/api/src/controllers/id-value/{controller,schemas}.ts`                      | Типизированный ID-параметр и шаблоны регулярных выражений                                                                                                                                                                                                            | `IDController`, `IDValue`, `UUIDParam`, `UUIDSchema`                                                       |
 | `packages/api/src/controllers/logger/{logger,types}.ts`                              | Логирование запроса по событиям `finish`/`error`                                                                                                                                                                                                                     | `Logger`, `AomLoggerEngine` (тип не экспортируется наружу)                                                 |
 | `packages/api/src/controllers/events/{websockets,sse}.ts` | WebSocket-точки поверх `ws`: реестр соединений, рукопожатие, приём сообщений; SSE-ссылки: реестр потоков, кадр события, описание ответа. Реэкспортируется из `controllers/index.ts` (кроме экспорта по умолчанию `websockets.ts`) | `AomWebSockets`, `WebSocketsController`, `Ws`, `WebSocket`, `AomServerEvents`, `formatServerEvent` |
@@ -288,6 +295,141 @@ if (answer.status === 200) JSON.parse(answer.body as string);
 **Что видят шаги.** `ctx.res` — настоящий `http.ServerResponse` без сокета: шаги ставят заголовки и подписываются на события; `finish` и `close` приходят, когда ответ готов, а для потока — когда он дочитан (сбой или брошенное чтение — только `close`), поэтому `Logger` пишет итог и такого вызова. Исключение слушателя уходит в `console.error` и ответа не меняет. `res.writableFinished` остаётся `false`: об успехе судят по событию `finish`. `ctx.req` несёт только `headers`, `method` и `socket.remoteAddress === "internal"`; `url` нет.
 
 **Чего нет.** Шаг, который сам пишет ответ в `ctx.res` (`writeHead`, `flushHeaders`, `write`, `end`), не поддержан, даже если потом он возвращает поток: `invoke` сразу отвечает `500`, записанное шагом пропадает, а сам шаг может ещё выполняться. CORS-заголовки принадлежат серверу и не добавляются. Лимит частоты запросов считает внутренний вызов как обычный — освободить его может класс-метка в `preset`, которую шаг лимита спрашивает через `@State`.
+
+### Инструменты для языковых моделей (MCP)
+
+[MCP](https://modelcontextprotocol.io) — стандарт, по которому программа с языковой моделью узнаёт, что умеет сервер, и вызывает это. В ядре инструмент — обычный эндпоинт с пометкой `@MCPPoint`: описание берётся из OpenAPI, вызов проходит всю цепочку шагов маршрута. Пометка прав не даёт и ничего не открывает сама.
+
+```ts
+import type { IncomingMessage } from "node:http";
+import {
+  AuthRequiredResponse, BaseMcpController, MCPPoint, McpTools, UUIDParam,
+  type McpCaller, type McpTool,
+} from "@aom-js/api";
+import {
+  Before, Bridge, Controller, Description, Get, OpenApi, Post, Responses, Router, This, Title,
+} from "@aom-js/router";
+
+@Controller()
+class OrderID extends UUIDParam("orderId") {}
+
+@Controller()
+class Orders {
+  @Get(`/${OrderID}`)
+  @Title("Заказ")
+  @Description("Состав и статус одного заказа")
+  @Before(CurrentUser.Required, OrderID.PathID)
+  @Responses({ status: 200, schema: OrderView, description: "Заказ" })
+  @MCPPoint() // инструмент Orders_Info с аргументом orderId
+  static async Info(@This(OrderID) { value }: OrderID, @This(CurrentUser) user: CurrentUser) {
+    return findOrder(value, user);
+  }
+
+  @Post("/")
+  @Title("Новый заказ")
+  @Before(CurrentUser.Required, NewOrderBody.Body)
+  @Responses({ status: 200, schema: OrderView, description: "Заказ" })
+  @MCPPoint("new_order", { changes: true }) // своё имя и настройки приложения
+  static async Create(@This(NewOrderBody) { body }: NewOrderBody) {
+    return createOrder(body);
+  }
+}
+
+@Controller()
+class Mcp extends BaseMcpController {
+  static readonly info = { name: "shop", version: "1.0.0" };
+
+  // кто вызывает: объекты, которые получат шаги маршрута, либо отказ
+  static async identify({ headers }: IncomingMessage): Promise<McpCaller> {
+    const user = await findUserByToken(headers.authorization);
+    if (!user) throw new AuthRequiredResponse("APP:WRONG_TOKEN");
+    return { preset: [[CurrentUser, user]] };
+  }
+
+  // какие инструменты ему видны
+  static visible({ settings }: McpTool) {
+    return !settings.changes;
+  }
+}
+
+@Controller()
+@Bridge("/orders", Orders)
+@Bridge("/mcp", Mcp)
+class Root {}
+
+const docs = new OpenApi({ title: "shop", version: "1.0.0" });
+const router = new Router(Root, docs);
+Mcp.tools = new McpTools([{ router, docs }]); // после сборки роутеров, до первого запроса
+```
+
+Вызов:
+
+```http
+POST /mcp
+Authorization: Bearer …
+Content-Type: application/json
+MCP-Protocol-Version: 2026-07-28
+Mcp-Method: tools/call
+Mcp-Name: Orders_Info
+
+{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{
+  "name":"Orders_Info","arguments":{"orderId":"0b7bd0f4-6c0a-4d0f-9c0e-2f1f5a1c7d11"},
+  "_meta":{"io.modelcontextprotocol/protocolVersion":"2026-07-28","io.modelcontextprotocol/clientCapabilities":{}}}}
+```
+
+```json
+{"jsonrpc":"2.0","id":1,"result":{
+  "resultType":"complete",
+  "content":[{"type":"text","text":"{\"title\":\"…\"}"}],
+  "structuredContent":{"title":"…"},
+  "_meta":{"io.modelcontextprotocol/serverInfo":{"name":"shop","version":"1.0.0"}}}}
+```
+
+Перечень — тот же запрос с `Mcp-Method: tools/list` и без `Mcp-Name`:
+
+```json
+{"jsonrpc":"2.0","id":2,"method":"tools/list","params":{
+  "_meta":{"io.modelcontextprotocol/protocolVersion":"2026-07-28","io.modelcontextprotocol/clientCapabilities":{}}}}
+```
+
+```json
+{"jsonrpc":"2.0","id":2,"result":{
+  "resultType":"complete",
+  "tools":[{
+    "name":"Orders_Info","title":"Заказ","description":"Состав и статус одного заказа",
+    "inputSchema":{
+      "type":"object",
+      "properties":{"orderId":{"type":"string","description":"orderId","minLength":36,"maxLength":36,"pattern":"…"}},
+      "required":["orderId"],"additionalProperties":false},
+    "outputSchema":{"type":"object","properties":{"title":{"type":"string"}},"required":["title"]}}],
+  "ttlMs":0,"cacheScope":"private",
+  "_meta":{"io.modelcontextprotocol/serverInfo":{"name":"shop","version":"1.0.0"}}}}
+```
+
+Инструмент в перечне один: `new_order` скрыт функцией `visible`. Если инструментов больше `pageSize`, в ответе есть `nextCursor`: его передают в `params.cursor` за следующей страницей.
+
+**Имя.** По умолчанию — имя операции (`Класс_Метод`) с приставкой модуля `McpSource.prefix`: у двух модулей могут быть классы с одним именем. Заданное вручную идёт без приставки. Допустимы латиница, цифры, `_` и `-`, до 64 знаков.
+
+**Аргументы** — один плоский объект: параметры пути, строки запроса и поля тела. Вложенные компоненты схемы лежат в её `$defs`. Обязательное поле со значением по умолчанию можно не передавать: карта подставит это значение сама. Параметры из заголовков и cookie в схему не входят: их даёт `identify` (`headers`); заголовки самого запроса MCP маршруту не передаются. Значения пути и строки запроса переводятся в текст, как в адресе. Незнакомый аргумент, в том числе поле вложенного объекта (`lines.0.color`), объект вместо простого значения и пропущенный параметр пути — отказ `400` с перечнем в `data`, маршрут не запускается; всё остальное проверяет сам маршрут. Вложенный объект с перечисленными полями считается закрытым, даже если маршрут с голым `@Body()` принял бы в нём и другие; открывает его `additionalProperties: true`. Внутри схем с `additionalProperties`, `allOf`, `oneOf` и `anyOf` из нескольких вариантов лишние поля не ищутся. Если тело описывают несколько шагов маршрута, аргументами станут поля последнего описания, как и в документе OpenAPI.
+
+**Результат.** Ответ 2xx — текст в `content` и значение в `structuredContent`; простой текст без описанной схемы — только `content`. Любой другой статус — `isError`, в `content` — тело ответа маршрута (`{ message, status, data }`): модель видит причину и может исправиться. Сбой — только код `SERVER_ERROR`, исключение уходит в `console.error`. Клиенты сверяют `structuredContent` со схемой успешного ответа, поэтому `@Responses` помеченного метода обязан описывать то, что метод действительно возвращает.
+
+**Ошибки сборки** бросает конструктор `McpTools`: недопустимое или повторное имя (в том числе один метод на двух адресах), одно имя аргумента в двух местах запроса, тело не из полей JSON, ответ файлом или потоком, `docs` не от того роутера. Пометка не на эндпоинте, в том числе на WebSocket-точке, — ошибка при сборке роутера; метод с `@Nextpoint` становится инструментом там, где его подключает декоратор класса (`@Get(путь, Класс.метод)`). Поток, не описанный в `@Responses`, обнаружится только при вызове: `isError` с кодом `500`.
+
+**Свои инструменты** — вторым аргументом конструктора: `{ name, title, description, inputSchema, call(args, caller) }`. Незнакомые аргументы отклоняет карта, значения проверяет сам `call`; исключение становится отказом по тем же правилам, что у маршрута.
+
+**Вызов без сети** — `tools.call(name, args, caller)`: тот же путь для кода внутри сервера. Видимость (`visible`) он не проверяет — это дело вызывающего; тексты остаются кодами, перевод делает `Server` на готовом ответе.
+
+**Что поддержано.** Транспорт Streamable HTTP: один адрес, `POST`, ответ JSON, без сеансов; `GET` и `DELETE` — `405`. Две редакции на одном адресе:
+
+| Редакция | Методы | Особенности |
+| --- | --- | --- |
+| `2026-07-28` | `server/discover`, `tools/list`, `tools/call` | версия и возможности клиента — в `_meta` каждого запроса; `MCP-Protocol-Version`, `Mcp-Method` и `Mcp-Name` сверяются с телом |
+| `2025-11-25` | `initialize`, `ping`, `tools/list`, `tools/call` | `structuredContent` и `outputSchema` — только объекты; список уходит текстом в `content` |
+
+Клиенту, который в `initialize` просит другую редакцию, сервер предлагает `2025-11-25`. Нет: входа по OAuth, транспорта stdio, ресурсов и подсказок, уведомлений об изменении перечня, зеркалирования аргументов в заголовки (`x-mcp-header`).
+
+**Безопасность.** `identify` вызывается на каждый запрос раньше чтения тела; не переопределён — `500`, вход закрыт. Запрос веб-страницы (есть заголовок `Origin`) — `403`, если её адреса нет в `allowedOrigins`. Скрытый инструмент отвечает как несуществующий. Размер запроса ограничивает адрес MCP (`bodyLimit` сервера): `@BodyOptions` самого маршрута при вызове инструмента не действует. Частоту вызовов ограничивает приложение: шагом [`RateLimit`](#ratelimit) перед мостом или в `identify`.
 
 ### Остановка: `stop()` и `Server.stopAll()`
 
