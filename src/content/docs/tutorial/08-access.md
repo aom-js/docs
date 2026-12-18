@@ -33,12 +33,12 @@ export const tokens = new Map<string, User>([
   ["token-dave", { name: "dave", role: "admin", enabled: false }],
 ]);
 
-// роль даёт либо полный доступ, либо гранты на точки доступа модуля (`Класс.метод`)
+// роль даёт либо полный доступ, либо гранты на точки доступа модуля (`Класс_метод`)
 export const roles: Record<string, AomAccessToModulesStructure> = {
   admin: { fullAccess: true, modulesAccess: [] },
   editor: {
     fullAccess: false,
-    modulesAccess: [{ moduleIdent: "notes", elements: [{ ident: "Notes.Add" }] }],
+    modulesAccess: [{ moduleIdent: "notes", elements: [{ ident: "Notes_Add" }] }],
   },
   reader: { fullAccess: false, modulesAccess: [] },
 };
@@ -57,7 +57,7 @@ export function reset() {
 reset();
 ```
 
-Пользователи, токены и роли лежат в памяти. Роль описывается структурой `AomAccessToModulesStructure` из `@aom-js/api`: `fullAccess: true` пускает везде, иначе в `modulesAccess` перечислены разрешённые точки доступа по модулям. Точка доступа (`ident`) — строка `Класс.метод` шага или обработчика, на котором стоит требование прав: `Notes.Add` — обработчик `Add` контроллера `Notes`. Роль `editor` может добавлять заметки, но не править; `reader` — только читать; `admin` — всё. У `dave` роль `admin`, но он заблокирован — признак пользователя проверяется раньше роли.
+Пользователи, токены и роли лежат в памяти. Роль описывается структурой `AomAccessToModulesStructure` из `@aom-js/api`: `fullAccess: true` пускает везде, иначе в `modulesAccess` перечислены разрешённые точки доступа по модулям. Точка доступа (`ident`) — строка `Класс_метод` шага или обработчика, на котором стоит требование прав: `Notes_Add` — обработчик `Add` контроллера `Notes`. Роль `editor` может добавлять заметки, но не править; `reader` — только читать; `admin` — всё. У `dave` роль `admin`, но он заблокирован — признак пользователя проверяется раньше роли.
 
 `stats.loads` считает обращения шага загрузки к хранилищу — по нему тест видит, загружалась ли запись.
 
@@ -317,10 +317,10 @@ export class ModuleRoot extends BaseRootController {
 {
   "method": "post",
   "path": "/api/notes",
-  "operationId": "Notes.Add",
+  "operationId": "Notes_Add",
   "access": {
     "accessPoints": [
-      { "ident": "Notes.Add", "title": "Добавить заметку", "extra": [], "method": "post", "path": "/api/notes" }
+      { "ident": "Notes_Add", "title": "Добавить заметку", "extra": [], "method": "post", "path": "/api/notes" }
     ],
     "accessTypes": ["admin"]
   }

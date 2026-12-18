@@ -132,7 +132,7 @@ describe("подводные камни ресурса", () => {
       static async Index() {}
     }
     // у EntityController нет `schema`: роутер называет шаг, которому нечем описать ответ
-    expect(() => build(Wrong)).toThrow(/OPENAPI_SCHEMA_UNDEFINED_ERROR: response of EntityController\.Data/);
+    expect(() => build(Wrong)).toThrow(/OPENAPI_SCHEMA_UNDEFINED_ERROR: response of EntityController_Data/);
   });
 
   it("без шага CountryValue.Init объект значения пуст: @This его не заполнит", async () => {

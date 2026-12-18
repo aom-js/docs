@@ -46,7 +46,7 @@ sidebar:
 В шаге выгрузки `parent` и `kind` стоят сразу после места шага (`i`, `step`, `origin`, `via`, `viaGroup`) — одинаково у всех шагов, дамп читается и сравнивается построчно; остальные поля проекции ядра идут следом в порядке ядра, так что новое поле проекции попадает в выгрузку без правки `describeRoute`. Пример шага дампа:
 
 ```json
-{ "i": 0, "step": "AccessController.Init", "origin": "OrdersRoutes", "via": "class-before", "parent": -1,
+{ "i": 0, "step": "AccessController_Init", "origin": "OrdersRoutes", "via": "class-before", "parent": -1,
   "kind": "checkpoint", "parameters": [{ "kind": "this", "subject": "AccessController" }],
   "creates": ["AccessController"], "hooks": [] }
 ```

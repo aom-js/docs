@@ -137,7 +137,7 @@ describe("структура: циклы", () => {
     }
 
     const { steps } = new Router(List, docs()).routeOf(List.Index).toJSON();
-    expect(steps.map(({ step }) => step)).toEqual(["Guard.Check", "List.Index"]);
+    expect(steps.map(({ step }) => step)).toEqual(["Guard_Check", "List_Index"]);
   });
 
   it("FwdRef в @This разрешается на запросе: класс ниже уже есть", async () => {

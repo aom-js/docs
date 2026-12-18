@@ -12,12 +12,12 @@ export const tokens = new Map<string, User>([
   ["token-dave", { name: "dave", role: "admin", enabled: false }],
 ]);
 
-// роль даёт либо полный доступ, либо гранты на точки доступа модуля (`Класс.метод`)
+// роль даёт либо полный доступ, либо гранты на точки доступа модуля (`Класс_метод`)
 export const roles: Record<string, AomAccessToModulesStructure> = {
   admin: { fullAccess: true, modulesAccess: [] },
   editor: {
     fullAccess: false,
-    modulesAccess: [{ moduleIdent: "notes", elements: [{ ident: "Notes.Add" }] }],
+    modulesAccess: [{ moduleIdent: "notes", elements: [{ ident: "Notes_Add" }] }],
   },
   reader: { fullAccess: false, modulesAccess: [] },
 };

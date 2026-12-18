@@ -80,11 +80,11 @@ describe("08: авторизация и права", () => {
       routes.find((r: { method: string; path: string }) => r.method === method && r.path === path);
     expect(find("post", "/api/notes").access).toMatchObject({
       accessTypes: ["admin"],
-      accessPoints: [{ ident: "Notes.Add", path: "/api/notes" }],
+      accessPoints: [{ ident: "Notes_Add", path: "/api/notes" }],
     });
     expect(find("get", "/api/notes").access).toBeUndefined();
     const patch = routes.find((r: { method: string }) => r.method === "patch");
-    expect(patch.access.accessPoints.map((p: { ident: string }) => p.ident)).toEqual(["Notes.Card"]);
+    expect(patch.access.accessPoints.map((p: { ident: string }) => p.ident)).toEqual(["Notes_Card"]);
   });
 });
 
@@ -150,7 +150,7 @@ describe("08: подводные камни", () => {
     const check = (moduleIdent: string | undefined, role: string) => {
       const access = Object.assign(new AccessController(), { enabled: true, moduleIdent });
       access.generateAccessMap([Permissions.ADMIN], [roles[role]]);
-      return access.checkAccessPoint("Notes.Add", marker);
+      return access.checkAccessPoint("Notes_Add", marker);
     };
     expect(check("notes", "editor")).toBe(true);
     expect(check(undefined, "editor")).toBe(false);
